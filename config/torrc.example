@@ -1,0 +1,17 @@
+# Hardened local Tor daemon configuration example for GC-TorNetwork.
+# Copy to a local path and run: tor -f /path/to/torrc
+
+# Loopback-only SOCKS5 proxy (IsolateSOCKSAuth is enabled by default in Tor).
+SocksPort 127.0.0.1:9050
+
+# Loopback-only ControlPort with cookie authentication.
+ControlPort 127.0.0.1:9051
+CookieAuthentication 1
+CookieAuthFileGroupReadable 0
+
+# Optional alternative: prefer a Unix domain socket on multi-user systems.
+# ControlSocket /var/run/tor/control
+# ControlSocketsGroupWritable 0
+
+# Keep logs minimal.
+Log notice stdout

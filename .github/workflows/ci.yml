@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.11", "3.12"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Guard against committed local runtime artifacts or secrets
+        run: |
+          if [ -n "$(git ls-files .local local_allowlist.json '*.jsonl' '*.egg-info')" ]; then
+            echo "ERROR: local runtime artifacts or secrets are tracked in git!"
+            git ls-files .local local_allowlist.json '*.jsonl' '*.egg-info'
+            exit 1
+          fi
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Verify stdlib-only runtime and test imports
+        run: |
+          python3 -c '
+          import ast, pathlib, sys
+          allowed = sys.stdlib_module_names | set(sys.builtin_module_names) | {"gc_tor_network", "tests"}
+          files = []
+          for root in ("src", "examples", "tests"):
+              rp = pathlib.Path(root)
+              if rp.exists():
+                  files.extend(
+                      sorted(
+                          p for p in rp.rglob("*.py")
+                          if not any(part.startswith(".") or part.endswith(".egg-info") for part in p.parts)
+                      )
+                  )
+          local_mods = {p.stem for p in files}
+          errors = []
+          for p in files:
+              tree = ast.parse(p.read_text(encoding="utf-8"), filename=str(p))
+              for n in ast.walk(tree):
+                  mods = (
+                      [a.name.split(".")[0] for a in n.names]
+                      if isinstance(n, ast.Import)
+                      else (
+                          [n.module.split(".")[0]]
+                          if isinstance(n, ast.ImportFrom) and n.level == 0 and n.module and n.module != "__future__"
+                          else []
+                      )
+                  )
+                  for m in mods:
+                      if m not in allowed and m not in local_mods:
+                          errors.append(f"{p}: disallowed external import `{m}`")
+          if errors:
+              raise SystemExit("\n".join(errors))
+          print(f"Verified {len(files)} Python files: stdlib-only imports OK.")
+          '
+
+      - name: Run offline unit test suite
+        env:
+          PYTHONPATH: src
+        run: python3 -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Run offline local lab smoke check
+        env:
+          PYTHONPATH: src
+        run: python3 examples/local_lab_audit.py
