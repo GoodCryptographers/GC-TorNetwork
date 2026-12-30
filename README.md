@@ -129,3 +129,9 @@ The test suite is completely offline and uses local mock SOCKS5, Tor ControlPort
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+Or with pytest (7.0+, a dev-only tool, never a runtime dependency) from the repo root. `pyproject.toml` puts `src` and `tests` on the import path, so neither `PYTHONPATH` nor an install is needed:
+
+```bash
+python3 -m pytest -q
+```

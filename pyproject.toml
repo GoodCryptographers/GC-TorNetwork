@@ -1,3 +1,10 @@
 [build-system]
 requires = ["setuptools>=58.0"]
 build-backend = "setuptools.build_meta"
+
+[tool.pytest.ini_options]
+# Lets `python3 -m pytest` run from the repo root without PYTHONPATH or an install:
+# `src` for the gc_tor_network package, `tests` for the shared `mocks` helper module.
+minversion = "7.0"
+pythonpath = ["src", "tests"]
+testpaths = ["tests"]
